@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Олимпиада</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="page" id="play">
+  <div id="task"></div>
+  <div id="options"></div>
+  <div id="input">
+    <input id="answer" placeholder="Ответ">
+    <button id="btn-check">Ответить</button>
+  </div>
+  <p id="result"></p>
+</div>
+
+<div class="page" id="profile">
+  <h2>Профиль</h2>
+  <p>Имя: <b id="name2"></b></p>
+  <p>Очки: <b id="points2"></b></p>
+</div>
+
+<div class="page" id="home">
+  <h2>Привет, <span id="name"></span>!</h2>
+  <p>Очки: <b id="points"></b></p>
+  <a class="big" href="#play">Играть</a>
+</div>
+
+<div class="nav">
+  <a href="#home">Главная</a>
+  <a href="#play">Играть</a>
+  <a href="#profile">Профиль</a>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
