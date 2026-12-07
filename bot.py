@@ -13,7 +13,6 @@ from aiogram.types import (BotCommand, CallbackQuery, InlineKeyboardButton, Inli
 
 import database
 import logic
-import payments
 from config import ADMIN_ID, BOT_TOKEN, WEBAPP_URL
 
 bot = Bot(BOT_TOKEN)
@@ -73,7 +72,6 @@ async def need_user(message):
     return user
 
 
-# ---------- регистрация и уровень ----------
 
 @dp.message(Command("start"))
 async def start(message: Message, state: FSMContext):
@@ -147,7 +145,6 @@ async def cancel(message: Message, state: FSMContext):
     await message.answer("Остановлено. Задача дня: /task")
 
 
-# ---------- задачи дня в чате ----------
 
 @dp.message(Command("task"))
 async def task(message: Message, state: FSMContext):
@@ -188,7 +185,7 @@ async def hint(message: Message, state: FSMContext):
     used = database.hints_used_week(user)
     if used >= limit:
         if user["hints_extra"] <= 0:
-            return await message.answer(f"Подсказки на неделю закончились ({limit} из {limit}). Купить ещё: /shop")
+            return await message.answer(f"Подсказки на неделю закончились ({limit} из {limit}). ")
         database.use_extra_hint(user)
         left = f"Осталось купленных: {user['hints_extra'] - 1}"
     else:
@@ -197,7 +194,6 @@ async def hint(message: Message, state: FSMContext):
     await message.answer(f"Подсказка: {t['hint']}\n{left}")
 
 
-# ---------- ответы из веб-приложения ----------
 
 @dp.message(F.web_app_data)
 async def game_result(message: Message):
@@ -225,7 +221,6 @@ async def game_result(message: Message):
     await message.answer(text + f"\nВсего очков: {user['points']}", reply_markup=play_keyboard(user))
 
 
-# ---------- статистика ----------
 
 @dp.message(Command("stats"))
 async def stats(message: Message):
@@ -259,61 +254,6 @@ async def cards(message: Message):
     await message.answer("Твои карточки:\n" + text if rows else "Карточек пока нет. Они иногда выпадают за верные ответы в «Играть»")
 
 
-# ---------- магазин и оплата ----------
-
-@dp.message(Command("shop"))
-async def shop(message: Message):
-    lines = []
-    for item in database.shop():
-        price = f"{item['price_points']} очков" if item["price_points"] else f"{item['price_money']} тг"
-        lines.append(f"{item['id']}. {item['name']} — {price}")
-    await message.answer("Магазин:\n" + "\n".join(lines) + "\n\nКупить: /buy номер")
-
-
-@dp.message(Command("buy"))
-async def buy(message: Message, command: CommandObject):
-    user = await need_user(message)
-    if not user:
-        return
-    item = database.shop_item(int(command.args)) if command.args and command.args.isdigit() else None
-    if not item:
-        return await message.answer("Напиши номер товара из /shop, например /buy 1")
-    if item["price_points"]:
-        if database.buy_for_points(user, item):
-            return await message.answer(f"Куплено: {item['name']}. Твои вещи: /my")
-        return await message.answer(f"Не хватает очков: нужно {item['price_points']}, у тебя {user['points']}")
-    if not payments.enabled():
-        return await message.answer("Оплата не подключена: впишите ключи Freedom Pay в config.py")
-    order_id = database.create_order(user, item)
-    try:
-        payment_id, link = await payments.create_payment(order_id, item["price_money"], item["name"])
-    except aiohttp.ClientError:
-        return await message.answer("Сервис оплаты не ответил, попробуй позже")
-    if not link:
-        return await message.answer("Freedom Pay отказал в платеже, проверьте ключи в config.py")
-    database.save_payment(order_id, payment_id)
-    await message.answer(f"Заказ №{order_id}: {item['name']}, {item['price_money']} тг\nОплатить: {link}\n"
-                         f"После оплаты напиши /paid {order_id}")
-
-
-@dp.message(Command("paid"))
-async def paid(message: Message, command: CommandObject):
-    user = await need_user(message)
-    if not user:
-        return
-    payment = database.payment_of(int(command.args), user) if command.args and command.args.isdigit() else None
-    if not payment:
-        return await message.answer("Такого заказа нет. Напиши /paid номер заказа")
-    if payment["order_status"] == "paid":
-        return await message.answer("Этот заказ уже оплачен и выдан")
-    try:
-        ok = await payments.is_paid(payment["provider_id"])
-    except aiohttp.ClientError:
-        return await message.answer("Сервис оплаты не ответил, попробуй позже")
-    if ok and database.mark_paid(payment["order_id"]):
-        return await message.answer("Оплата прошла, покупка выдана. /stats")
-    await message.answer("Оплата пока не прошла")
-
 
 @dp.message(Command("my"))
 async def my(message: Message):
@@ -324,7 +264,6 @@ async def my(message: Message):
     await message.answer("Твои вещи:\n" + "\n".join(f"• {i['name']}" for i in items) if items else "Вещей пока нет: /shop")
 
 
-# ---------- друзья ----------
 
 @dp.message(Command("code"))
 async def code(message: Message):
@@ -361,7 +300,6 @@ async def friends(message: Message):
     await message.answer("Друзья:\n" + "\n".join(lines) if lines else "Друзей пока нет. Твой код: /code")
 
 
-# ---------- мини-олимпиада с другом ----------
 
 @dp.message(Command("room"))
 async def room(message: Message):
@@ -395,7 +333,6 @@ async def send_room_task(room):
         await bot.send_message(p["tg_id"], task_text(task))
 
 
-# ---------- календарь ----------
 
 @dp.message(Command("olymp"))
 async def olymp(message: Message, command: CommandObject):
@@ -441,7 +378,6 @@ async def notes(message: Message):
     await message.answer("Заметки:\n" + "\n".join(f"• {n['starts_on']} — {n['title']}" for n in rows) if rows else "Заметок нет")
 
 
-# ---------- роли ----------
 
 @dp.message(Command("add"))
 async def add(message: Message):
@@ -474,7 +410,6 @@ async def role(message: Message, command: CommandObject):
     await message.answer("Такого пользователя нет, пусть сначала нажмёт /start")
 
 
-# ---------- ответы текстом: мини-тест, задача дня, мини-олимпиада ----------
 
 @dp.message(Test.answering, F.text)
 async def test_answer(message: Message, state: FSMContext):
@@ -553,7 +488,7 @@ async def reminders():
 
 async def main():
     await bot.set_my_commands([BotCommand(command=c, description=d) for c, d in [
-        ("task", "задача дня"), ("hint", "подсказка"), ("stats", "статистика"), ("top", "рейтинг"), ("shop", "магазин"),
+        ("task", "задача дня"), ("hint", "подсказка"), ("stats", "статистика"), ("top", "рейтинг"),
         ("friends", "друзья"), ("room", "мини-олимпиада"), ("olymp", "олимпиады"), ("help", "все команды")]])
     asyncio.create_task(reminders())
     await dp.start_polling(bot)
